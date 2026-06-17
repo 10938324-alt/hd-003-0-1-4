@@ -156,8 +156,11 @@ export function markOrderOwnerReviewed(orders, orderId) {
     if (order.id !== orderId) {
       return order;
     }
+    if (order.status === ORDER_STATUS.CANCELLED) {
+      return order;
+    }
     const updated = { ...order, ownerReviewed: true };
-    if (updated.ownerReviewed && updated.sitterReviewed && updated.status !== ORDER_STATUS.CANCELLED) {
+    if (updated.ownerReviewed && updated.sitterReviewed) {
       updated.status = ORDER_STATUS.COMPLETED;
     } else if (updated.status === ORDER_STATUS.PENDING) {
       updated.status = ORDER_STATUS.IN_PROGRESS;
@@ -171,8 +174,11 @@ export function markOrderSitterReviewed(orders, orderId) {
     if (order.id !== orderId) {
       return order;
     }
+    if (order.status === ORDER_STATUS.CANCELLED) {
+      return order;
+    }
     const updated = { ...order, sitterReviewed: true };
-    if (updated.ownerReviewed && updated.sitterReviewed && updated.status !== ORDER_STATUS.CANCELLED) {
+    if (updated.ownerReviewed && updated.sitterReviewed) {
       updated.status = ORDER_STATUS.COMPLETED;
     } else if (updated.status === ORDER_STATUS.PENDING) {
       updated.status = ORDER_STATUS.IN_PROGRESS;

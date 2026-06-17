@@ -116,9 +116,7 @@ const openRequests = computed(() =>
 );
 
 const sitterOrders = computed(() =>
-  props.orders.filter(
-    (order) => order.sitterId === props.sitter?.id && order.status !== '已取消',
-  ),
+  props.orders.filter((order) => order.sitterId === props.sitter?.id),
 );
 
 const currentOrderCancelled = computed(() => {
