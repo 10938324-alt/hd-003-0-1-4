@@ -1,6 +1,9 @@
 <template>
   <form class="review-form" @submit.prevent="submitReview">
-    <h3>{{ title }}</h3>
+    <div class="review-form-title">
+      <h3>{{ title }}</h3>
+      <span v-if="orderCancelled" class="cancelled-badge">关联订单已取消，评价不计入好评率</span>
+    </div>
     <div class="review-row">
       <input v-model="form.from" required :placeholder="nameLabel" />
       <select v-model="form.score">
@@ -25,6 +28,10 @@ defineProps({
     type: String,
     required: true,
   },
+  orderCancelled: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['submit']);
@@ -47,3 +54,26 @@ function submitReview() {
   Object.assign(form, initialForm());
 }
 </script>
+
+<style scoped>
+.review-form-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.review-form-title h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.cancelled-badge {
+  border-radius: 999px;
+  background: #fef2e6;
+  color: #8a4a00;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 9px;
+}
+</style>

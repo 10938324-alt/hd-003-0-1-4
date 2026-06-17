@@ -19,8 +19,12 @@
         <p>注册搭子</p>
       </div>
       <div>
-        <span>{{ completedOrders }}</span>
-        <p>累计接单</p>
+        <span>{{ state.orders.length }}</span>
+        <p>服务订单</p>
+      </div>
+      <div>
+        <span>{{ completedOrderCount }}</span>
+        <p>已完成订单</p>
       </div>
       <div>
         <span>{{ platformPositiveRate }}%</span>
@@ -38,15 +42,19 @@
         <SitterFilters :filters="filters" @update="filters = $event" @reset="resetFilters" />
         <SitterList :sitters="filteredSitters" :selected-id="selectedSitterId" @select="selectedSitterId = $event" />
         <RequestList :requests="state.requests" :sitters="state.sitters" />
+        <OrderList :orders="state.orders" @cancel="handleCancelOrder" />
       </div>
 
       <div class="right-rail">
         <SitterDetail
           :sitter="selectedSitter"
           :requests="state.requests"
+          :orders="state.orders"
           @assign="assignSelectedSitter"
           @owner-review="submitOwnerReview"
           @counter-review="submitCounterReview"
+          @mark-owner-reviewed="handleMarkOwnerReviewed"
+          @mark-sitter-reviewed="handleMarkSitterReviewed"
         />
         <Leaderboard :sitters="state.sitters" />
       </div>
@@ -57,6 +65,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import Leaderboard from './components/Leaderboard.vue';
+import OrderList from './components/OrderList.vue';
 import RequestForm from './components/RequestForm.vue';
 import RequestList from './components/RequestList.vue';
 import SitterDetail from './components/SitterDetail.vue';
@@ -66,7 +75,11 @@ import SitterList from './components/SitterList.vue';
 import {
   addOwnerCounterReview,
   addOwnerReview,
+  cancelOrder,
+  createOrder,
   filterSitters,
+  markOrderOwnerReviewed,
+  markOrderSitterReviewed,
   positiveRate,
   selectSitterForRequest,
 } from './services/petShareService';
@@ -82,7 +95,9 @@ const filters = ref({
 
 const selectedSitter = computed(() => state.sitters.find((sitter) => sitter.id === selectedSitterId.value) ?? null);
 const filteredSitters = computed(() => filterSitters(state.sitters, filters.value));
-const completedOrders = computed(() => state.sitters.reduce((sum, sitter) => sum + sitter.orderCount, 0));
+const completedOrderCount = computed(
+  () => state.orders.filter((order) => order.status === '已完成').length,
+);
 const platformPositiveRate = computed(() => {
   const reviews = state.sitters.flatMap((sitter) => sitter.ownerReviews);
   return positiveRate(reviews);
@@ -110,7 +125,21 @@ function assignSelectedSitter(requestId) {
     return;
   }
 
+  const request = state.requests.find((r) => r.id === requestId);
+  const sitter = state.sitters.find((s) => s.id === selectedSitterId.value);
+  if (!request || !sitter) {
+    return;
+  }
+
   state.requests = selectSitterForRequest(state.requests, requestId, selectedSitterId.value);
+
+  const existingOrder = state.orders.find(
+    (order) => order.requestId === requestId && order.sitterId === selectedSitterId.value,
+  );
+  if (!existingOrder) {
+    const newOrder = createOrder(request, sitter);
+    state.orders.unshift(newOrder);
+  }
 }
 
 function submitOwnerReview(review) {
@@ -127,6 +156,18 @@ function submitCounterReview(review) {
   }
 
   state.sitters = addOwnerCounterReview(state.sitters, selectedSitterId.value, review);
+}
+
+function handleMarkOwnerReviewed(orderId) {
+  state.orders = markOrderOwnerReviewed(state.orders, orderId);
+}
+
+function handleMarkSitterReviewed(orderId) {
+  state.orders = markOrderSitterReviewed(state.orders, orderId);
+}
+
+function handleCancelOrder(orderId) {
+  state.orders = cancelOrder(state.orders, orderId);
 }
 
 function resetFilters() {

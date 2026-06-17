@@ -51,8 +51,28 @@
         </button>
       </div>
 
-      <ReviewForm title="主人评价搭子" name-label="主人称呼" @submit="emit('owner-review', $event)" />
-      <ReviewForm title="搭子反评主人" name-label="主人称呼" @submit="emit('counter-review', $event)" />
+      <div class="review-order-select">
+        <p class="field-title">选择关联订单</p>
+        <select v-model="selectedOrderId">
+          <option value="">（不关联订单）</option>
+          <option v-for="order in sitterOrders" :key="order.id" :value="order.id">
+            {{ order.ownerName }} · {{ order.serviceTypes.join('、') }} · {{ order.status }}
+          </option>
+        </select>
+      </div>
+
+      <ReviewForm
+        title="主人评价搭子"
+        name-label="主人称呼"
+        :order-cancelled="currentOrderCancelled"
+        @submit="submitOwnerReview"
+      />
+      <ReviewForm
+        title="搭子反评主人"
+        name-label="主人称呼"
+        :order-cancelled="currentOrderCancelled"
+        @submit="submitCounterReview"
+      />
 
       <ReviewList title="主人评价" :reviews="sitter.ownerReviews" name-key="from" />
       <ReviewList title="搭子反评" :reviews="sitter.ownerCounterReviews" name-key="owner" />
@@ -80,20 +100,38 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+  orders: {
+    type: Array,
+    required: true,
+  },
 });
 
-const emit = defineEmits(['assign', 'owner-review', 'counter-review']);
+const emit = defineEmits(['assign', 'owner-review', 'counter-review', 'mark-owner-reviewed', 'mark-sitter-reviewed']);
 
 const requestId = ref('');
+const selectedOrderId = ref('');
 
 const openRequests = computed(() =>
   props.requests.filter((request) => !request.selectedSitterId || request.selectedSitterId === props.sitter?.id),
 );
 
+const sitterOrders = computed(() =>
+  props.orders.filter(
+    (order) => order.sitterId === props.sitter?.id && order.status !== '已取消',
+  ),
+);
+
+const currentOrderCancelled = computed(() => {
+  if (!selectedOrderId.value) return false;
+  const order = props.orders.find((o) => o.id === selectedOrderId.value);
+  return order?.status === '已取消';
+});
+
 watch(
   () => props.sitter?.id,
   () => {
     requestId.value = '';
+    selectedOrderId.value = '';
   },
 );
 
@@ -101,4 +139,34 @@ function selectSitter() {
   emit('assign', requestId.value);
   requestId.value = '';
 }
+
+function submitOwnerReview(review) {
+  emit('owner-review', {
+    ...review,
+    orderId: selectedOrderId.value,
+    cancelled: currentOrderCancelled.value,
+  });
+  if (selectedOrderId.value && !currentOrderCancelled.value) {
+    emit('mark-owner-reviewed', selectedOrderId.value);
+  }
+}
+
+function submitCounterReview(review) {
+  emit('counter-review', {
+    ...review,
+    orderId: selectedOrderId.value,
+    cancelled: currentOrderCancelled.value,
+  });
+  if (selectedOrderId.value && !currentOrderCancelled.value) {
+    emit('mark-sitter-reviewed', selectedOrderId.value);
+  }
+}
 </script>
+
+<style scoped>
+.review-order-select {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+}
+</style>
